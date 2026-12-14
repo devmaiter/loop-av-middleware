@@ -58,7 +58,7 @@ export class Resolume extends EventEmitter<ResolumeEvents> {
   }
 
   private onArtnet(packet: Buffer): void {
-    const color = readColor(packet, this.settings.colorChannel);
+    const color = readColor(packet, this.settings.colorChannel, this.settings.artnetUniverse);
     if (!color) return;
 
     const key = `${color.r},${color.g},${color.b}`;

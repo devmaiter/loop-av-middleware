@@ -52,6 +52,8 @@ export interface Config {
     artnetPort: number;
     /** Canal DMX (1-510) donde empieza el color R,G,B que manda Resolume */
     colorChannel: number;
+    /** Universo Art-Net (0-32767) por donde Resolume manda el color; los demás se ignoran */
+    artnetUniverse: number;
   };
   /** Botones del panel que mandan un comando a Onyx (por ejemplo "GQL 1") */
   scenes: NamedCommand[];
@@ -72,7 +74,7 @@ export const defaults: Config = {
     ],
   },
   audio: { ip: '127.0.0.1', port: 8080, presets: [] },
-  resolume: { oscPort: 7000, artnetPort: 6454, colorChannel: 1 },
+  resolume: { oscPort: 7000, artnetPort: 6454, colorChannel: 1, artnetUniverse: 0 },
   scenes: Array.from({ length: 10 }, (_, i) => ({ name: `Cue ${i + 1}`, command: `GQL ${i + 1}` })),
   flashes: [
     { name: 'Flash blanco', cuelist: 11 },
@@ -127,6 +129,10 @@ export function validate(c: Config): Config {
   check(
     Number.isInteger(c.resolume.colorChannel) && c.resolume.colorChannel >= 1 && c.resolume.colorChannel <= 510,
     'resolume.colorChannel debe estar entre 1 y 510',
+  );
+  check(
+    Number.isInteger(c.resolume.artnetUniverse) && c.resolume.artnetUniverse >= 0 && c.resolume.artnetUniverse <= 32767,
+    'resolume.artnetUniverse debe estar entre 0 y 32767',
   );
 
   check(Array.isArray(c.reaper.tracks), 'reaper.tracks debe ser una lista');

@@ -21,12 +21,15 @@ const DATA_START = 18;
 
 /**
  * Devuelve el color R,G,B que empieza en `channel` (1 = primer canal DMX),
- * o null si el paquete no es ArtDmx o no trae esos tres canales.
+ * o null si el paquete no es ArtDmx, es de otro universo o no trae esos tres canales.
+ * El universo importa: la consola de luces también manda Art-Net por la misma red,
+ * y sin este filtro sus datos se leerían como el color del video.
  */
-export function readColor(packet: Buffer, channel: number): RGB | null {
+export function readColor(packet: Buffer, channel: number, universe = 0): RGB | null {
   if (packet.length < DATA_START) return null;
   if (packet.toString('latin1', 0, 8) !== HEADER) return null;
   if (packet.readUInt16LE(8) !== OP_DMX) return null;
+  if ((packet.readUInt16LE(14) & 0x7fff) !== universe) return null;
 
   const channels = packet.readUInt16BE(16);
   if (channel < 1 || channel + 2 > channels) return null;

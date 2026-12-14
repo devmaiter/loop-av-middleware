@@ -18,3 +18,10 @@ test('ignora paquetes que no son ArtDmx', () => {
 test('ignora un canal que el paquete no trae', () => {
   assert.equal(readColor(buildPacket([1, 2, 3, 4]), 3), null);
 });
+
+test('ignora el Art-Net de otro universo (por ejemplo, la consola de luces)', () => {
+  const luces = buildPacket([255, 0, 0], 1);
+  assert.equal(readColor(luces, 1), null);
+  assert.deepEqual(readColor(luces, 1, 1), { r: 255, g: 0, b: 0 });
+  assert.deepEqual(readColor(buildPacket([1, 2, 3]), 1), { r: 1, g: 2, b: 3 });
+});

@@ -31,6 +31,7 @@ toma el valor por defecto.
 | `resolume` | `oscPort` | Puerto donde Loop escucha el OSC de Resolume |
 | | `artnetPort` | Puerto Art-Net (6454 es el estándar) |
 | | `colorChannel` | Canal DMX donde Resolume manda el color R,G,B |
+| | `artnetUniverse` | Universo Art-Net de esa salida de Resolume (0 si no lo cambiaste). Los demás universos, como los de la consola de luces, se ignoran |
 | `scenes` | `name`, `command` | Botones de escenas: nombre en el panel y comando para Onyx (`GQL 1` dispara la cuelist 1) |
 | `flashes` | `name`, `cuelist` | Botones que suben una cuelist a 255 mientras se mantienen presionados |
 
@@ -42,7 +43,7 @@ Si algo está mal escrito, Loop no arranca y dice qué campo revisar.
   - *Preferences > OSC*: activar *OSC Output* hacia la IP del PC de Loop, puerto `oscPort`. Loop
     usa los mensajes que terminan en `/opacity`.
   - Para el color: una salida DMX por Art-Net hacia el PC de Loop, con R, G y B a partir del
-    canal `colorChannel`.
+    canal `colorChannel`, en el universo `artnetUniverse`.
 - **Onyx**: activar la recepción de comandos por UDP en el puerto de `onyx.port`.
 - **Reaper**: *Preferences > Control/OSC/web > Add > OSC*, modo *Configure device IP+local port*,
   con *Local listen port* = `reaper.port`.

@@ -25,7 +25,8 @@
   "resolume": {
     "oscPort": 7000,
     "artnetPort": 6454,
-    "colorChannel": 1
+    "colorChannel": 1,
+    "artnetUniverse": 0
   },
   "scenes": [
     { "name": "Cue 1", "command": "GQL 1" },

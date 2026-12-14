@@ -32,3 +32,9 @@ test('explica los errores en lenguaje de instalación', () => {
   assert.throws(() => loadConfig(withFile('{ mal json')), /No se pudo leer/);
   assert.throws(() => loadConfig(withFile('{ "reaper": { "localPort": 7000 } }')), /no puede ser igual/);
 });
+
+test('el universo de Resolume viene en 0 y se valida', () => {
+  const vieja = loadConfig(withFile('{ "resolume": { "colorChannel": 4 } }'));
+  assert.equal(vieja.resolume.artnetUniverse, 0);
+  assert.throws(() => loadConfig(withFile('{ "resolume": { "artnetUniverse": -1 } }')), ConfigError);
+});
