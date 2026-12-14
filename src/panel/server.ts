@@ -13,6 +13,7 @@ import { Server, type Socket } from 'socket.io';
 import type { Config } from '../config';
 import { log } from '../log';
 import { ShowError, type Show } from '../show';
+import { PinGuard } from './pinGuard';
 
 type Handler = (...args: unknown[]) => void;
 
@@ -54,9 +55,17 @@ export class PanelServer {
     this.http = http.createServer(app);
     // Sin opción cors: solo se aceptan conexiones desde la misma página del panel
     this.io = new Server(this.http, { serveClient: false });
+    const guard = new PinGuard();
     this.io.use((socket, next) => {
+      if (!settings.pin) return next();
+      const who = socket.handshake.address;
+      if (guard.isBlocked(who)) return next(new Error('Demasiados intentos: espera unos minutos'));
       const pin = String(socket.handshake.auth?.pin ?? '');
-      if (!settings.pin || sameText(pin, settings.pin)) return next();
+      if (sameText(pin, settings.pin)) {
+        guard.success(who);
+        return next();
+      }
+      if (guard.fail(who)) log.warn(`Panel: ${who} bloqueado por PIN equivocado varias veces`);
       next(new Error('PIN incorrecto'));
     });
     this.io.on('connection', (socket) => this.onConnection(socket));
@@ -98,9 +107,14 @@ export class PanelServer {
           action(...args);
           if (event !== 'flash') log.info(`Panel ${who}: ${event} ${args.join(' ')}`.trim());
         } catch (err) {
-          if (!(err instanceof ShowError)) throw err;
-          log.warn(`Panel ${who}: ${event} rechazado: ${err.message}`);
-          socket.emit('rejected', err.message);
+          if (err instanceof ShowError) {
+            log.warn(`Panel ${who}: ${event} rechazado: ${err.message}`);
+            socket.emit('rejected', err.message);
+            return;
+          }
+          // Un error inesperado no puede tumbar el show en vivo: se anota y el panel sigue.
+          log.error(`Panel ${who}: ${event} falló: ${err instanceof Error ? err.stack ?? err.message : String(err)}`);
+          socket.emit('rejected', 'Error interno: revisa el log de Loop');
         }
       });
     }
