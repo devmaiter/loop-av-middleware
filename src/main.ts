@@ -51,6 +51,10 @@ async function main(): Promise<void> {
   log.info(`Loop listo. Onyx ${config.onyx.ip}:${config.onyx.port} | Reaper ${config.reaper.ip}:${config.reaper.port}`);
   log.info(`Escuchando Resolume: OSC ${config.resolume.oscPort}, Art-Net ${config.resolume.artnetPort}`);
   log.info(`Panel: ${panelUrls(config.panel.port).join('  ')}${config.panel.pin ? '  (con PIN)' : ''}`);
+  if (!config.panel.pin && !['127.0.0.1', 'localhost', '::1'].includes(config.panel.host)) {
+    log.warn('El panel está abierto a toda la red SIN PIN: cualquiera en esa red puede mover luces y video.');
+    log.warn('Pon un "pin" en loop.config.json (sección "panel") antes del show.');
+  }
 
   const stop = (): void => {
     log.info('Cerrando Loop...');
