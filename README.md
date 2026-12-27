@@ -43,10 +43,34 @@ Tablets <──Socket.IO──────>┘   (un .exe)        └──HTTP�
 - **Nada destructivo al arrancar.** Si el PC se reinicia en pleno show, Loop vuelve sin tocar lo
   que está en escena. Limpiar el programador es un botón que pide un segundo toque.
 - **Falla rápido al arrancar y explica por qué:** puerto ocupado o configuración mal escrita.
-  Durante el show, un error inesperado cierra el proceso para que el servicio lo reinicie limpio,
-  en vez de seguir en un estado desconocido.
+  Durante el show, si un botón del panel falla, el error queda en el log y Loop sigue funcionando.
 - **Sin frameworks en el panel.** Son menos de 200 líneas de JS; React y un paso de compilación no
   aportaban nada y hacían que la página dependiera de internet.
+
+## Red del show
+
+Loop escucha a Resolume por OSC y Art-Net, que no llevan clave: quien esté en la misma red puede
+mandarle datos. Por eso:
+
+- **Una red solo para el show.** El PC de Loop, Onyx, Resolume y la tablet van en su propio router
+  o switch, separados del wifi del público y del internet del club.
+- **Siempre con PIN.** Sin un PIN propio, el panel solo abre en el PC de Loop y las tablets no entran.
+- **El panel solo en la red del show.** Si el PC tiene dos tarjetas de red, en `panel.host` va la
+  IP del PC en la red del show, no `0.0.0.0` (que significa "todas las redes").
+
+Ejemplo de `loop.config.json` (solo la parte del panel; la IP y el PIN son de ejemplo):
+
+```json
+{
+  "panel": {
+    "host": "192.168.1.4",
+    "port": 3000,
+    "pin": "000000"
+  }
+}
+```
+
+Cambia el PIN por uno propio de 6 dígitos antes del evento y no lo dejes escrito en la tablet.
 
 ## Uso
 
