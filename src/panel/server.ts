@@ -59,6 +59,12 @@ export function panelHost(settings: Config['panel']): string {
   return '127.0.0.1';
 }
 
+/** Solo la página del panel puede conectarse. Un programa que no es navegador no manda origen. */
+export function isSameOrigin(origin: string | undefined, host: string | undefined): boolean {
+  if (origin === undefined) return true;
+  return URL.canParse(origin) && new URL(origin).host === host;
+}
+
 export class PanelServer {
   private readonly http: http.Server;
   private readonly io: Server;
@@ -70,8 +76,11 @@ export class PanelServer {
     app.use(express.static(panelDir));
 
     this.http = http.createServer(app);
-    // Sin opción cors: solo se aceptan conexiones desde la misma página del panel
-    this.io = new Server(this.http, { serveClient: false });
+    // A un WebSocket no se le aplica CORS, así que el origen se revisa a mano.
+    this.io = new Server(this.http, {
+      serveClient: false,
+      allowRequest: (req, done) => done(null, isSameOrigin(req.headers.origin, req.headers.host)),
+    });
     const guard = new PinGuard();
     this.io.use((socket, next) => {
       if (!settings.pin) return next();
