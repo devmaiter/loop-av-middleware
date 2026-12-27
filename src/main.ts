@@ -9,7 +9,7 @@ import { Onyx } from './devices/onyx';
 import { Reaper } from './devices/reaper';
 import { Resolume } from './devices/resolume';
 import { log } from './log';
-import { PanelServer, panelHost } from './panel/server';
+import { hasOwnPin, isLocalHost, PanelServer, panelHost } from './panel/server';
 import { Show } from './show';
 
 /** Carpeta del programa: junto a loop.exe si está empaquetado, o la raíz del proyecto. */
@@ -50,12 +50,14 @@ async function main(): Promise<void> {
 
   log.info(`Loop listo. Onyx ${config.onyx.ip}:${config.onyx.port} | Reaper ${config.reaper.ip}:${config.reaper.port}`);
   log.info(`Escuchando Resolume: OSC ${config.resolume.oscPort}, Art-Net ${config.resolume.artnetPort}`);
-  if (panelHost(config.panel) !== config.panel.host) {
+  if (isLocalHost(panelHost(config.panel))) {
     log.info(`Panel: http://localhost:${config.panel.port}  (solo en este PC)`);
-    log.warn('El panel NO tiene PIN, así que solo abre en este PC y las tablets no pueden entrar.');
-    log.warn('Pon un "pin" en loop.config.json (sección "panel") para usarlo desde la tablet.');
   } else {
-    log.info(`Panel: ${panelUrls(config.panel.port).join('  ')}${config.panel.pin ? '  (con PIN)' : ''}`);
+    log.info(`Panel: ${panelUrls(config.panel.port).join('  ')}  (con PIN)`);
+  }
+  if (!hasOwnPin(config.panel.pin) && !isLocalHost(config.panel.host)) {
+    log.warn('El panel NO tiene un PIN propio, así que solo abre en este PC y las tablets no pueden entrar.');
+    log.warn('Pon un "pin" tuyo en loop.config.json (sección "panel") para usarlo desde la tablet.');
   }
 
   const stop = (): void => {

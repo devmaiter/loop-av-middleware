@@ -44,12 +44,18 @@ function socketIoClientFile(panelDir: string): string {
 
 const LOCAL_HOSTS = ['127.0.0.1', 'localhost', '::1'];
 
+/** PIN de loop.config.example.json. Es público, así que no protege nada. */
+const EXAMPLE_PIN = 'CAMBIAR';
+
+export const hasOwnPin = (pin: string): boolean => pin.trim() !== '' && pin !== EXAMPLE_PIN;
+export const isLocalHost = (host: string): boolean => LOCAL_HOSTS.includes(host);
+
 /**
- * Dirección donde escucha el panel. Sin PIN se queda solo en este PC: abrirlo a la red
+ * Dirección donde escucha el panel. Sin un PIN propio se queda solo en este PC: abrirlo a la red
  * sin clave dejaría a cualquiera del wifi del evento mover luces y video.
  */
 export function panelHost(settings: Config['panel']): string {
-  if (settings.pin || LOCAL_HOSTS.includes(settings.host)) return settings.host;
+  if (hasOwnPin(settings.pin) || isLocalHost(settings.host)) return settings.host;
   return '127.0.0.1';
 }
 
