@@ -42,6 +42,23 @@ function socketIoClientFile(panelDir: string): string {
   return path.join(panelDir, '..', 'node_modules', 'socket.io', 'client-dist', 'socket.io.min.js');
 }
 
+const LOCAL_HOSTS = ['127.0.0.1', 'localhost', '::1'];
+
+/** PIN de loop.config.example.json. Es público, así que no protege nada. */
+const EXAMPLE_PIN = 'CAMBIAR';
+
+export const hasOwnPin = (pin: string): boolean => pin.trim() !== '' && pin !== EXAMPLE_PIN;
+export const isLocalHost = (host: string): boolean => LOCAL_HOSTS.includes(host);
+
+/**
+ * Dirección donde escucha el panel. Sin un PIN propio se queda solo en este PC: abrirlo a la red
+ * sin clave dejaría a cualquiera del wifi del evento mover luces y video.
+ */
+export function panelHost(settings: Config['panel']): string {
+  if (hasOwnPin(settings.pin) || isLocalHost(settings.host)) return settings.host;
+  return '127.0.0.1';
+}
+
 export class PanelServer {
   private readonly http: http.Server;
   private readonly io: Server;
@@ -75,7 +92,7 @@ export class PanelServer {
   listen(): Promise<void> {
     return new Promise((resolve, reject) => {
       this.http.once('error', reject);
-      this.http.listen(this.settings.port, this.settings.host, () => resolve());
+      this.http.listen(this.settings.port, panelHost(this.settings), () => resolve());
     });
   }
 

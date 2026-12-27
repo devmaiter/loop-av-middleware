@@ -1,7 +1,7 @@
 {
   "panel": {
     "port": 3000,
-    "pin": ""
+    "pin": "CAMBIAR"
   },
   "onyx": {
     "ip": "192.168.1.20",
