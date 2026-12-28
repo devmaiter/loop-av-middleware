@@ -47,7 +47,17 @@ const LOCAL_HOSTS = ['127.0.0.1', 'localhost', '::1'];
 /** PIN de loop.config.example.json. Es público, así que no protege nada. */
 const EXAMPLE_PIN = 'CAMBIAR';
 
-export const hasOwnPin = (pin: string): boolean => pin.trim() !== '' && pin !== EXAMPLE_PIN;
+const MIN_PIN = 6;
+
+/** Lo primero que probaría cualquiera: 000000, 123456, 654321. */
+const isGuessable = (pin: string): boolean =>
+  new Set(pin).size === 1 || '0123456789'.includes(pin) || '9876543210'.includes(pin);
+
+/** Un PIN que protege: propio, de 6 o más caracteres y que no se adivine al primer intento. */
+export const hasOwnPin = (pin: string): boolean => {
+  const own = pin.trim();
+  return own.length >= MIN_PIN && own !== EXAMPLE_PIN && !isGuessable(own);
+};
 export const isLocalHost = (host: string): boolean => LOCAL_HOSTS.includes(host);
 
 /**

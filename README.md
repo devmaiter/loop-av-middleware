@@ -54,23 +54,23 @@ mandarle datos. Por eso:
 
 - **Una red solo para el show.** El PC de Loop, Onyx, Resolume y la tablet van en su propio router
   o switch, separados del wifi del público y del internet del club.
-- **Siempre con PIN.** Sin un PIN propio, el panel solo abre en el PC de Loop y las tablets no entran.
+- **Siempre con PIN.** Sin un PIN propio de 6 o más caracteres (`000000` o `123456` no sirven), el panel solo abre en el PC de Loop y las tablets no entran.
 - **El panel solo en la red del show.** Si el PC tiene dos tarjetas de red, en `panel.host` va la
   IP del PC en la red del show, no `0.0.0.0` (que significa "todas las redes").
 
-Ejemplo de `loop.config.json` (solo la parte del panel; la IP y el PIN son de ejemplo):
+Ejemplo de `loop.config.json` (solo la parte del panel; la IP es de ejemplo y el PIN lo pones tú):
 
 ```json
 {
   "panel": {
     "host": "192.168.1.4",
     "port": 3000,
-    "pin": "000000"
+    "pin": "CAMBIAR"
   }
 }
 ```
 
-Cambia el PIN por uno propio de 6 dígitos antes del evento y no lo dejes escrito en la tablet.
+Cambia el PIN por uno propio de 6 dígitos o más antes del evento y no lo dejes escrito en la tablet.
 
 ## Uso
 

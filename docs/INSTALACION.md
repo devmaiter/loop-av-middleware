@@ -22,7 +22,7 @@ toma el valor por defecto.
 | Sección | Campo | Qué es |
 |---|---|---|
 | `panel` | `port` | Puerto de la página del panel (por defecto 3000) |
-| | `pin` | PIN para entrar desde las tablets. Vacío, o con el `CAMBIAR` del ejemplo, el panel solo abre en este PC |
+| | `pin` | PIN para entrar desde las tablets, de 6 o más caracteres. Vacío, corto, fácil (`000000`, `123456`) o con el `CAMBIAR` del ejemplo, el panel solo abre en este PC |
 | `onyx` | `ip`, `port` | PC con Onyx y el puerto donde escucha comandos UDP |
 | | `strobeCuelist` | Cuelist que sigue la opacidad del video (estrobos automáticos) |
 | `reaper` | `ip`, `port` | PC con Reaper y su puerto OSC (ver paso 3) |
