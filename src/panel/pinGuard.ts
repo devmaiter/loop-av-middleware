@@ -12,13 +12,18 @@ export class PinGuard {
 
   /** ¿Esta dirección está bloqueada ahora? */
   isBlocked(who: string, now = Date.now()): boolean {
+    return this.waitMs(who, now) > 0;
+  }
+
+  /** Cuánto le falta a esta dirección para poder probar otra vez; 0 si no está bloqueada. */
+  waitMs(who: string, now = Date.now()): number {
     const entry = this.fails.get(who);
-    if (!entry || entry.until === 0) return false;
+    if (!entry || entry.until === 0) return 0;
     if (now >= entry.until) {
       this.fails.delete(who);
-      return false;
+      return 0;
     }
-    return true;
+    return entry.until - now;
   }
 
   /** Anota un PIN malo; devuelve true si con este quedó bloqueada. */

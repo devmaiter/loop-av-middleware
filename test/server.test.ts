@@ -73,6 +73,29 @@ test('con un PIN malo la conexión se rechaza', async () => {
   assert.equal(err.message, 'PIN incorrecto');
 });
 
+test('al quinto PIN malo avisa que está bloqueada y cuánto falta', async () => {
+  const { url } = await setup('482913');
+  type Blocked = Error & { data?: { waitMs: number } };
+  for (let i = 0; i < 4; i++) {
+    const err = await next<Blocked>(client(url, '000000'), 'connect_error');
+    assert.equal(err.message, 'PIN incorrecto');
+  }
+  for (const pin of ['000000', '482913']) {
+    const err = await next<Blocked>(client(url, pin), 'connect_error');
+    assert.match(err.message, /Demasiados intentos/);
+    assert.ok(err.data && err.data.waitMs > 290_000 && err.data.waitMs <= 300_000);
+  }
+});
+
+test('abrir la página sin escribir el PIN no gasta intentos', async () => {
+  const { url } = await setup('482913');
+  for (let i = 0; i < 6; i++) {
+    const err = await next<Error>(client(url, ''), 'connect_error');
+    assert.equal(err.message, 'PIN incorrecto');
+  }
+  await next(client(url, '482913'), 'layout');
+});
+
 test('sin PIN configurado entra cualquiera', async () => {
   const { url } = await setup('');
   await next(client(url), 'layout');

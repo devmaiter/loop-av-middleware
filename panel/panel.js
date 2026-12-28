@@ -16,15 +16,32 @@ const socket = io({ auth: { pin: savedPin() } });
 
 // ── Conexión y PIN ─────────────────────────────────────────
 
-socket.on('connect', () => setChip($('server-status'), true, 'Conectado'));
+let blockedTimer;
+socket.on('connect', () => {
+  clearTimeout(blockedTimer);
+  if ($('pin-dialog').open) $('pin-dialog').close();
+  setChip($('server-status'), true, 'Conectado');
+});
 socket.on('disconnect', () => setChip($('server-status'), false, 'Sin conexión'));
 socket.on('connect_error', (err) => {
-  setChip($('server-status'), false, 'Sin conexión');
-  if (err.message === 'PIN incorrecto') askPin(savedPin() !== '');
+  clearTimeout(blockedTimer);
+  if (err.data?.waitMs) return showBlocked(err.data.waitMs);
+  const needsPin = err.message === 'PIN incorrecto';
+  setChip($('server-status'), false, needsPin ? 'Falta el PIN' : 'Sin conexión');
+  if (needsPin) askPin(savedPin() ? 'PIN incorrecto' : '');
 });
 
-function askPin(wasWrong) {
-  $('pin-error').hidden = !wasWrong;
+/** Demasiados PIN malos: dice cuánto falta y vuelve a probar sola cuando se cumple. */
+function showBlocked(waitMs) {
+  const minutes = Math.ceil(waitMs / 60_000);
+  setChip($('server-status'), false, 'Bloqueada por PIN');
+  askPin(`Demasiados PIN equivocados. Espera ${minutes} min y prueba otra vez.`);
+  blockedTimer = setTimeout(() => socket.connect(), waitMs + 500);
+}
+
+function askPin(error) {
+  $('pin-error').textContent = error;
+  $('pin-error').hidden = !error;
   $('pin').value = '';
   if (!$('pin-dialog').open) $('pin-dialog').showModal();
 }
