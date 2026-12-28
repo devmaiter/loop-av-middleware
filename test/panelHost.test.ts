@@ -15,7 +15,16 @@ test('el PIN del ejemplo es público: no abre el panel a la red', () => {
   assert.equal(panelHost({ host: '0.0.0.0', port: 3000, pin: '  ' }), '127.0.0.1');
 });
 
+test('un PIN corto o fácil de adivinar no abre el panel a la red', () => {
+  for (const pin of ['123', '48291', '000000', '11111111', 'aaaaaa', '123456', '987654', ' 4829 ']) {
+    assert.equal(panelHost({ host: '0.0.0.0', port: 3000, pin }), '127.0.0.1', pin);
+  }
+  for (const pin of ['482913', '112233', 'tarima']) {
+    assert.equal(panelHost({ host: '0.0.0.0', port: 3000, pin }), '0.0.0.0', pin);
+  }
+});
+
 test('con PIN, o si ya es local, se respeta la dirección configurada', () => {
-  assert.equal(panelHost({ host: '0.0.0.0', port: 3000, pin: '4829' }), '0.0.0.0');
+  assert.equal(panelHost({ host: '0.0.0.0', port: 3000, pin: '482913' }), '0.0.0.0');
   assert.equal(panelHost({ host: 'localhost', port: 3000, pin: '' }), 'localhost');
 });

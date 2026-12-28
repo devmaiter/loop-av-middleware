@@ -56,8 +56,8 @@ async function main(): Promise<void> {
     log.info(`Panel: ${panelUrls(config.panel.port).join('  ')}  (con PIN)`);
   }
   if (!hasOwnPin(config.panel.pin) && !isLocalHost(config.panel.host)) {
-    log.warn('El panel NO tiene un PIN propio, así que solo abre en este PC y las tablets no pueden entrar.');
-    log.warn('Pon un "pin" tuyo en loop.config.json (sección "panel") para usarlo desde la tablet.');
+    log.warn('El panel NO tiene un PIN seguro, así que solo abre en este PC y las tablets no pueden entrar.');
+    log.warn('Pon en loop.config.json (sección "panel") un "pin" tuyo de 6 o más caracteres, que no sea 000000 ni 123456.');
   }
 
   const stop = (): void => {
