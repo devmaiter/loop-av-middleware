@@ -68,6 +68,8 @@ export function isSameOrigin(origin: string | undefined, host: string | undefine
 export class PanelServer {
   private readonly http: http.Server;
   private readonly io: Server;
+  /** Flashes apretados ahora, con la tablet que los tiene. */
+  private readonly held = new Map<Socket, Set<number>>();
 
   constructor(private readonly settings: Config['panel'], private readonly show: Show, panelDir: string) {
     const app = express();
@@ -79,6 +81,9 @@ export class PanelServer {
     // A un WebSocket no se le aplica CORS, así que el origen se revisa a mano.
     this.io = new Server(this.http, {
       serveClient: false,
+      // Una tablet que pierde el wifi no avisa: se nota por los latidos. Cortos, para soltar pronto sus flashes.
+      pingInterval: 3000,
+      pingTimeout: 5000,
       allowRequest: (req, done) => done(null, isSameOrigin(req.headers.origin, req.headers.host)),
     });
     const guard = new PinGuard();
@@ -116,10 +121,18 @@ export class PanelServer {
     socket.emit('state', this.show.current);
 
     const show = this.show;
+    const flashes = new Set<number>();
+    this.held.set(socket, flashes);
     const actions: Record<string, Handler> = {
       automation: (on) => show.setAutomation(asBool(on)),
       scene: (i) => show.runScene(asIndex(i)),
-      flash: (i, pressed) => show.flash(asIndex(i), asBool(pressed)),
+      flash: (i, pressed) => {
+        const index = asIndex(i);
+        const down = asBool(pressed);
+        show.flash(index, down);
+        if (down) flashes.add(index);
+        else flashes.delete(index);
+      },
       release_all: () => show.releaseAll(),
       clear_lights: () => show.clearLights(),
       mute: (track, muted) => show.setMute(asTrack(track), asBool(muted)),
@@ -144,6 +157,23 @@ export class PanelServer {
         }
       });
     }
-    socket.on('disconnect', () => log.info(`Panel desconectado: ${who}`));
+    socket.on('disconnect', () => {
+      log.info(`Panel desconectado: ${who}`);
+      this.held.delete(socket);
+      this.releaseFlashes(who, flashes);
+    });
+  }
+
+  /** Suelta lo que la tablet dejó apretado, salvo lo que otra tablet todavía sostiene. */
+  private releaseFlashes(who: string, flashes: Set<number>): void {
+    for (const index of flashes) {
+      if ([...this.held.values()].some((other) => other.has(index))) continue;
+      try {
+        this.show.flash(index, false);
+        log.warn(`Panel ${who}: flash ${index} soltado al desconectarse`);
+      } catch (err) {
+        log.error(`Panel ${who}: no se pudo soltar el flash ${index}: ${err instanceof Error ? err.message : String(err)}`);
+      }
+    }
   }
 }

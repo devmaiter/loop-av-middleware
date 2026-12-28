@@ -125,6 +125,33 @@ test('un error inesperado del show se avisa y no tumba el servidor', async () =>
   await waitFor(() => sent.includes('RQL 0'));
 });
 
+test('un flash apretado se suelta cuando la tablet se desconecta', async () => {
+  const { url, sent } = await setup('482913');
+  const socket = client(url, '482913');
+  await next(socket, 'layout');
+  socket.emit('flash', 0, true);
+  await waitFor(() => sent.length === 1);
+  socket.disconnect();
+  await waitFor(() => sent.length === 2);
+  assert.equal(sent[1], `SQL ${defaults.flashes[0].cuelist},0`);
+});
+
+test('el flash sigue prendido mientras otra tablet lo sostenga', async () => {
+  const { url, sent } = await setup('482913');
+  const first = client(url, '482913');
+  await next(first, 'layout');
+  const second = client(url, '482913');
+  await next(second, 'layout');
+  first.emit('flash', 0, true);
+  second.emit('flash', 0, true);
+  await waitFor(() => sent.length === 2);
+  first.disconnect();
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  assert.equal(sent.length, 2);
+  second.disconnect();
+  await waitFor(() => sent.includes(`SQL ${defaults.flashes[0].cuelist},0`));
+});
+
 function waitFor(check: () => boolean, ms = 2000): Promise<void> {
   const start = Date.now();
   return new Promise((resolve, reject) => {
