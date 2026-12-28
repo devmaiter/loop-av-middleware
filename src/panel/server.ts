@@ -75,13 +75,22 @@ export function isSameOrigin(origin: string | undefined, host: string | undefine
   return URL.canParse(origin) && new URL(origin).host === host;
 }
 
+/** Rechazo por demasiados PIN malos. El tiempo que falta viaja en `data` para que la tablet lo muestre. */
+const blockedError = (waitMs: number): Error =>
+  Object.assign(new Error('Demasiados intentos: espera unos minutos'), { data: { waitMs } });
+
 export class PanelServer {
   private readonly http: http.Server;
   private readonly io: Server;
   /** Flashes apretados ahora, con la tablet que los tiene. */
   private readonly held = new Map<Socket, Set<number>>();
 
-  constructor(private readonly settings: Config['panel'], private readonly show: Show, panelDir: string) {
+  constructor(
+    private readonly settings: Config['panel'],
+    private readonly show: Show,
+    panelDir: string,
+    guard = new PinGuard(),
+  ) {
     const app = express();
     const clientFile = socketIoClientFile(panelDir);
     app.get('/vendor/socket.io.min.js', (_req, res) => res.sendFile(clientFile));
@@ -96,17 +105,20 @@ export class PanelServer {
       pingTimeout: 5000,
       allowRequest: (req, done) => done(null, isSameOrigin(req.headers.origin, req.headers.host)),
     });
-    const guard = new PinGuard();
     this.io.use((socket, next) => {
       if (!settings.pin) return next();
       const who = socket.handshake.address;
-      if (guard.isBlocked(who)) return next(new Error('Demasiados intentos: espera unos minutos'));
+      if (guard.isBlocked(who)) return next(blockedError(guard.waitMs(who)));
       const pin = String(socket.handshake.auth?.pin ?? '');
       if (sameText(pin, settings.pin)) {
         guard.success(who);
         return next();
       }
-      if (guard.fail(who)) log.warn(`Panel: ${who} bloqueado por PIN equivocado varias veces`);
+      // La página recién abierta llega sin PIN: hay que pedirlo, pero no es un intento.
+      if (pin !== '' && guard.fail(who)) {
+        log.warn(`Panel: ${who} bloqueado por PIN equivocado varias veces`);
+        return next(blockedError(guard.waitMs(who)));
+      }
       next(new Error('PIN incorrecto'));
     });
     this.io.on('connection', (socket) => this.onConnection(socket));
