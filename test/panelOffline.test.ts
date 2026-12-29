@@ -99,6 +99,14 @@ async function openPanel() {
       socket.io.engine.close();
       await until('quedar sin conexión', () => !socket.connected);
     },
+    async wakeUp(tap: () => void) {
+      // La tablet despierta con el latido vencido: Socket.IO todavía dice que está conectado.
+      socket.io.reconnection(false);
+      (socket.io.engine as unknown as { _pingTimeoutTime: number })._pingTimeoutTime = 1;
+      assert.equal(socket.connected, true);
+      tap();
+      await until('quedar sin conexión', () => !socket.connected);
+    },
     async back() {
       socket.connect();
       await until('volver a conectarse', () => socket.connected);
@@ -143,8 +151,8 @@ test('sin conexión, el interruptor de estrobos vuelve a como estaba', async () 
   assert.equal($('automation').checked, before);
 });
 
-test('un flash apretado cuando se cae la conexión no queda pegado en el panel', async () => {
-  const { $, sent, drop } = await openPanel();
+test('un flash que se suelta sin conexión se suelta otra vez al volver', async () => {
+  const { $, sent, drop, back } = await openPanel();
   const flash = $('flashes').children[0];
   flash.fire('pointerdown');
   await until('el flash', () => sent.length === 1);
@@ -152,4 +160,26 @@ test('un flash apretado cuando se cae la conexión no queda pegado en el panel',
   await until('que el servidor lo suelte', () => sent.length === 2);
   flash.fire('pointerup');
   assert.equal(flash.classList.contains('pressed'), false);
+  const off = sent[1];
+  await back();
+  assert.equal(sent.filter((t) => t === off).length, 2);
+});
+
+test('un toque al despertar la tablet no se manda al volver, y el panel lo avisa', async () => {
+  const { $, sent, wakeUp, back } = await openPanel();
+  await wakeUp(() => $('scenes').children[0].fire('click'));
+  assert.equal($('toast').textContent, 'Sin conexión: no se mandó');
+  await back();
+  assert.deepEqual(sent, ['-- volvió', 'RQL 0']);
+});
+
+test('un flash que se suelta al despertar la tablet sí llega al volver', async () => {
+  const { $, sent, wakeUp, back } = await openPanel();
+  const flash = $('flashes').children[0];
+  flash.fire('pointerdown');
+  await until('el flash', () => sent.length === 1);
+  await wakeUp(() => flash.fire('pointerup'));
+  await until('que el servidor lo suelte', () => sent.length === 2);
+  await back();
+  assert.equal(sent.filter((t) => t === sent[1]).length, 2);
 });
