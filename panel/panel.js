@@ -53,6 +53,19 @@ $('pin-form').addEventListener('submit', () => {
   socket.connect();
 });
 
+/**
+ * Manda una acción solo si hay conexión. Socket.IO guarda lo que se emite sin conexión y lo manda
+ * al volver: en vivo, una escena entraría tarde. Devuelve si se mandó.
+ */
+function send(event, ...args) {
+  if (!socket.connected) {
+    toast('Sin conexión: no se mandó');
+    return false;
+  }
+  socket.emit(event, ...args);
+  return true;
+}
+
 // ── Dibujo de botones según la configuración ───────────────
 
 function button(label, className) {
@@ -67,7 +80,7 @@ socket.on('layout', (layout) => {
   const scenes = $('scenes');
   scenes.replaceChildren(...layout.scenes.map((name, i) => {
     const b = button(name);
-    b.addEventListener('click', () => socket.emit('scene', i));
+    b.addEventListener('click', () => send('scene', i));
     return b;
   }));
 
@@ -80,7 +93,7 @@ socket.on('layout', (layout) => {
   $('presets-block').hidden = layout.presets.length === 0;
   $('presets').replaceChildren(...layout.presets.map((name, i) => {
     const b = button(name);
-    b.addEventListener('click', () => socket.emit('preset', i));
+    b.addEventListener('click', () => send('preset', i));
     return b;
   }));
 });
@@ -91,9 +104,11 @@ function holdButton(name, index) {
   let pressed = false;
   const set = (on) => {
     if (on === pressed) return;
+    // Al soltar sin conexión no hay nada que mandar: el servidor suelta los flashes de la tablet que se cae.
+    if (on && !send('flash', index, true)) return;
+    if (!on && socket.connected) send('flash', index, false);
     pressed = on;
     b.classList.toggle('pressed', on);
-    socket.emit('flash', index, on);
   };
   b.addEventListener('pointerdown', (e) => { b.setPointerCapture(e.pointerId); set(true); });
   for (const end of ['pointerup', 'pointercancel', 'lostpointercapture']) {
@@ -114,10 +129,10 @@ function trackRow(track) {
 
   const mute = button('Sonando');
   mute.dataset.role = 'mute';
-  mute.addEventListener('click', () => socket.emit('mute', track.number, !mute.classList.contains('muted')));
+  mute.addEventListener('click', () => send('mute', track.number, !mute.classList.contains('muted')));
 
   const select = button('Seleccionar');
-  select.addEventListener('click', () => socket.emit('select', track.number));
+  select.addEventListener('click', () => send('select', track.number));
 
   row.append(name, mute, select);
   return row;
@@ -142,8 +157,11 @@ socket.on('state', (state) => {
 
 socket.on('rejected', (message) => toast(message));
 
-$('automation').addEventListener('change', (e) => socket.emit('automation', e.target.checked));
-$('release-all').addEventListener('click', () => socket.emit('release_all'));
+$('automation').addEventListener('change', (e) => {
+  // Sin conexión el interruptor vuelve a como estaba: si no, mostraría algo que no pasó.
+  if (!send('automation', e.target.checked)) e.target.checked = !e.target.checked;
+});
+$('release-all').addEventListener('click', () => send('release_all'));
 
 // Limpiar el programador borra lo que está en escena: pide un segundo toque.
 let clearTimer;
@@ -157,8 +175,7 @@ $('clear-lights').addEventListener('click', (e) => {
   }
   clearTimeout(clearTimer);
   disarm(b);
-  socket.emit('clear_lights');
-  toast('Programador limpio');
+  if (send('clear_lights')) toast('Programador limpio');
 });
 
 function disarm(b) {
