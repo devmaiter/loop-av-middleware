@@ -19,6 +19,8 @@ const socket = io({ auth: { pin: savedPin() } });
 let blockedTimer;
 /** Flashes que se soltaron sin conexión: se avisan al volver. */
 const releasedOffline = new Set();
+/** Lo último que dijo el servidor de los estrobos automáticos. */
+let automationOn = false;
 socket.on('connect', () => {
   clearTimeout(blockedTimer);
   if ($('pin-dialog').open) $('pin-dialog').close();
@@ -35,6 +37,7 @@ socket.on('disconnect', () => {
   for (const { data: [event, index, on] } of saved) {
     if (event === 'flash' && !on) releasedOffline.add(index);
     else toast('Sin conexión: no se mandó');
+    if (event === 'automation') $('automation').checked = automationOn;
   }
 });
 socket.on('connect_error', (err) => {
@@ -155,7 +158,8 @@ function trackRow(track) {
 // ── Estado del show (es el mismo en todas las tablets) ─────
 
 socket.on('state', (state) => {
-  $('automation').checked = state.automation;
+  automationOn = state.automation;
+  $('automation').checked = automationOn;
   setChip($('resolume-status'), state.resolumeOnline, state.resolumeOnline ? 'Resolume' : 'Resolume sin señal');
   const { r, g, b } = state.color;
   $('video-color').style.background = `rgb(${r}, ${g}, ${b})`;
@@ -173,7 +177,7 @@ socket.on('rejected', (message) => toast(message));
 
 $('automation').addEventListener('change', (e) => {
   // Sin conexión el interruptor vuelve a como estaba: si no, mostraría algo que no pasó.
-  if (!send('automation', e.target.checked)) e.target.checked = !e.target.checked;
+  if (!send('automation', e.target.checked)) e.target.checked = automationOn;
 });
 $('release-all').addEventListener('click', () => send('release_all'));
 

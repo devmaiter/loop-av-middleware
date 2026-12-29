@@ -193,3 +193,24 @@ function silenceConsoleError() {
   console.error = (...args: unknown[]) => lines.push(args.join(' '));
   return { lines, restore: () => (console.error = original) };
 }
+
+test('soltar un flash no apaga el que otra tablet sostiene', async () => {
+  const { url, sent } = await setup('482913');
+  const a = client(url, '482913');
+  const b = client(url, '482913');
+  await Promise.all([next(a, 'state'), next(b, 'state')]);
+  const reached = (n: number) => new Promise<void>((resolve, reject) => {
+    const limit = Date.now() + 2000;
+    const look = () => (sent.length >= n ? resolve() : Date.now() > limit ? reject(new Error('No llegó')) : setTimeout(look, 5));
+    look();
+  });
+  b.emit('flash', 0, true);
+  await reached(1);
+  a.emit('flash', 0, false);
+  a.emit('release_all'); // marca que lo anterior ya se atendió
+  await reached(2);
+  assert.equal(sent[1], 'RQL 0');
+  b.emit('flash', 0, false);
+  await reached(3);
+  assert.match(sent[2], /,0$/);
+});

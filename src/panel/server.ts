@@ -151,9 +151,10 @@ export class PanelServer {
       flash: (i, pressed) => {
         const index = asIndex(i);
         const down = asBool(pressed);
-        show.flash(index, down);
+        if (!down) flashes.delete(index);
+        // Si otra tablet todavía lo sostiene, sigue prendido.
+        if (down || !this.isHeld(index)) show.flash(index, down);
         if (down) flashes.add(index);
-        else flashes.delete(index);
       },
       release_all: () => show.releaseAll(),
       clear_lights: () => show.clearLights(),
@@ -186,10 +187,15 @@ export class PanelServer {
     });
   }
 
+  /** Si alguna tablet conectada tiene apretado ese flash. */
+  private isHeld(index: number): boolean {
+    return [...this.held.values()].some((flashes) => flashes.has(index));
+  }
+
   /** Suelta lo que la tablet dejó apretado, salvo lo que otra tablet todavía sostiene. */
   private releaseFlashes(who: string, flashes: Set<number>): void {
     for (const index of flashes) {
-      if ([...this.held.values()].some((other) => other.has(index))) continue;
+      if (this.isHeld(index)) continue;
       try {
         this.show.flash(index, false);
         log.warn(`Panel ${who}: flash ${index} soltado al desconectarse`);

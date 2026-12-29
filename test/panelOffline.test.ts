@@ -183,3 +183,13 @@ test('un flash que se suelta al despertar la tablet sí llega al volver', async 
   await back();
   assert.equal(sent.filter((t) => t === sent[1]).length, 2);
 });
+
+test('el interruptor de estrobos tocado al despertar la tablet vuelve a como estaba', async () => {
+  const { $, wakeUp } = await openPanel();
+  const before = $('automation').checked;
+  await wakeUp(() => {
+    $('automation').checked = !before;
+    $('automation').fire('change');
+  });
+  assert.equal($('automation').checked, before);
+});
