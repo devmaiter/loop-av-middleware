@@ -12,31 +12,27 @@ function savePin(pin) {
   try { localStorage.setItem(PIN_KEY, pin); } catch { /* navegador sin almacenamiento */ }
 }
 
-const socket = io({ auth: { pin: savedPin() } });
+// El id distingue a esta tablet de las demás: si vuelve antes de que el servidor note la caída, suelta lo que tenía apretado.
+const socket = io({ auth: { pin: savedPin(), id: Math.random().toString(36).slice(2) } });
 
 // ── Conexión y PIN ─────────────────────────────────────────
 
 let blockedTimer;
-/** Flashes que se soltaron sin conexión: se avisan al volver. */
-const releasedOffline = new Set();
 /** Lo último que dijo el servidor de los estrobos automáticos. */
 let automationOn = false;
 socket.on('connect', () => {
   clearTimeout(blockedTimer);
   if ($('pin-dialog').open) $('pin-dialog').close();
   setChip($('server-status'), true, 'Conectado');
-  // El servidor puede tardar en notar la caída: lo que se soltó mientras tanto se suelta ya.
-  for (const index of releasedOffline) socket.emit('flash', index, false);
-  releasedOffline.clear();
 });
 socket.on('disconnect', () => {
   setChip($('server-status'), false, 'Sin conexión');
-  // Si la tablet se durmió, Socket.IO alcanza a guardar un toque antes de notar la caída. Solo se conserva soltar un flash.
+  // Si la tablet se durmió, Socket.IO alcanza a guardar un toque antes de notar la caída. No se manda tarde.
   const saved = socket.sendBuffer;
   socket.sendBuffer = [];
-  for (const { data: [event, index, on] } of saved) {
-    if (event === 'flash' && !on) releasedOffline.add(index);
-    else toast('Sin conexión: no se mandó');
+  for (const { data: [event, , on] } of saved) {
+    // Soltar un flash no necesita aviso: el servidor ya lo suelta solo.
+    if (event !== 'flash' || on) toast('Sin conexión: no se mandó');
     if (event === 'automation') $('automation').checked = automationOn;
   }
 });
@@ -122,8 +118,8 @@ function holdButton(name, index) {
   const set = (on) => {
     if (on === pressed) return;
     if (on && !send('flash', index, true)) return;
+    // Al soltar sin conexión no se manda nada: el servidor suelta lo de la tablet que se cae.
     if (!on && socket.connected) send('flash', index, false);
-    else if (!on) releasedOffline.add(index); // soltar tarde no hace daño; quedarse prendido sí
     pressed = on;
     b.classList.toggle('pressed', on);
   };

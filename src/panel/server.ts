@@ -143,6 +143,7 @@ export class PanelServer {
     socket.emit('state', this.show.current);
 
     const show = this.show;
+    this.dropPrevious(socket);
     const flashes = new Set<number>();
     this.held.set(socket, flashes);
     const actions: Record<string, Handler> = {
@@ -185,6 +186,15 @@ export class PanelServer {
       this.held.delete(socket);
       this.releaseFlashes(who, flashes);
     });
+  }
+
+  /** La misma tablet volvió antes de notarse su caída: se cierra la conexión muerta, y con ella se sueltan sus flashes. */
+  private dropPrevious(socket: Socket): void {
+    const id = socket.handshake.auth?.id;
+    if (typeof id !== 'string' || !id) return;
+    for (const other of [...this.held.keys()]) {
+      if (other.handshake.auth?.id === id) other.disconnect(true);
+    }
   }
 
   /** Si alguna tablet conectada tiene apretado ese flash. */

@@ -76,6 +76,7 @@ async function openPanel() {
     return elements.get(id)!;
   };
   let socket!: Socket;
+  let auth: { id?: string } = {};
   const storage = { getItem: () => '482913', setItem() {}, removeItem() {} };
   vm.runInNewContext(readFileSync(path.join(panelDir, 'panel.js'), 'utf8'), {
     document: { getElementById: $, createElement: () => new FakeElement(), querySelectorAll: () => [] },
@@ -83,7 +84,8 @@ async function openPanel() {
     sessionStorage: storage,
     setTimeout: (fn: () => void, ms: number) => setTimeout(fn, ms).unref(),
     clearTimeout,
-    io: (options: object) => {
+    io: (options: { auth: { id?: string } }) => {
+      auth = options.auth;
       socket = connect(`http://127.0.0.1:${port}`, { ...options, transports: ['websocket'], reconnectionDelay: 50, forceNew: true });
       closers.push(() => socket.close());
       return socket;
@@ -92,7 +94,7 @@ async function openPanel() {
   await until('entrar al panel', () => $('scenes').children.length > 0);
 
   return {
-    $, sent,
+    $, sent, url: `http://127.0.0.1:${port}`, auth,
     async drop() {
       // Se corta la conexión y no vuelve hasta que la prueba lo pida.
       socket.io.reconnection(false);
@@ -151,7 +153,7 @@ test('sin conexión, el interruptor de estrobos vuelve a como estaba', async () 
   assert.equal($('automation').checked, before);
 });
 
-test('un flash que se suelta sin conexión se suelta otra vez al volver', async () => {
+test('un flash que se suelta sin conexión no queda pegado ni en el panel ni en las luces', async () => {
   const { $, sent, drop, back } = await openPanel();
   const flash = $('flashes').children[0];
   flash.fire('pointerdown');
@@ -160,9 +162,9 @@ test('un flash que se suelta sin conexión se suelta otra vez al volver', async 
   await until('que el servidor lo suelte', () => sent.length === 2);
   flash.fire('pointerup');
   assert.equal(flash.classList.contains('pressed'), false);
-  const off = sent[1];
   await back();
-  assert.equal(sent.filter((t) => t === off).length, 2);
+  assert.match(sent[1], /,0$/);
+  assert.deepEqual(sent.slice(2), ['-- volvió', 'RQL 0']);
 });
 
 test('un toque al despertar la tablet no se manda al volver, y el panel lo avisa', async () => {
@@ -173,15 +175,16 @@ test('un toque al despertar la tablet no se manda al volver, y el panel lo avisa
   assert.deepEqual(sent, ['-- volvió', 'RQL 0']);
 });
 
-test('un flash que se suelta al despertar la tablet sí llega al volver', async () => {
+test('un flash que se suelta al despertar la tablet se apaga', async () => {
   const { $, sent, wakeUp, back } = await openPanel();
   const flash = $('flashes').children[0];
   flash.fire('pointerdown');
   await until('el flash', () => sent.length === 1);
   await wakeUp(() => flash.fire('pointerup'));
   await until('que el servidor lo suelte', () => sent.length === 2);
+  assert.match(sent[1], /,0$/);
   await back();
-  assert.equal(sent.filter((t) => t === sent[1]).length, 2);
+  assert.deepEqual(sent.slice(2), ['-- volvió', 'RQL 0']);
 });
 
 test('el interruptor de estrobos tocado al despertar la tablet vuelve a como estaba', async () => {
@@ -192,4 +195,17 @@ test('el interruptor de estrobos tocado al despertar la tablet vuelve a como est
     $('automation').fire('change');
   });
   assert.equal($('automation').checked, before);
+});
+
+test('si la tablet vuelve antes de que el servidor note la caída, el flash se suelta ya', async () => {
+  const { $, sent, url, auth } = await openPanel();
+  $('flashes').children[0].fire('pointerdown');
+  await until('el flash', () => sent.length === 1);
+  // La conexión vieja sigue abierta para el servidor cuando la misma tablet entra otra vez.
+  const again = connect(url, { auth, transports: ['websocket'], reconnection: false, forceNew: true });
+  closers.push(() => again.close());
+  const start = Date.now();
+  await until('que se suelte', () => sent.length === 2);
+  assert.match(sent[1], /,0$/);
+  assert.ok(Date.now() - start < 2000);
 });
