@@ -12,17 +12,30 @@ function savePin(pin) {
   try { localStorage.setItem(PIN_KEY, pin); } catch { /* navegador sin almacenamiento */ }
 }
 
-const socket = io({ auth: { pin: savedPin() } });
+// El id distingue a esta tablet de las demás: si vuelve antes de que el servidor note la caída, suelta lo que tenía apretado.
+const socket = io({ auth: { pin: savedPin(), id: Math.random().toString(36).slice(2) } });
 
 // ── Conexión y PIN ─────────────────────────────────────────
 
 let blockedTimer;
+/** Lo último que dijo el servidor de los estrobos automáticos. */
+let automationOn = false;
 socket.on('connect', () => {
   clearTimeout(blockedTimer);
   if ($('pin-dialog').open) $('pin-dialog').close();
   setChip($('server-status'), true, 'Conectado');
 });
-socket.on('disconnect', () => setChip($('server-status'), false, 'Sin conexión'));
+socket.on('disconnect', () => {
+  setChip($('server-status'), false, 'Sin conexión');
+  // Si la tablet se durmió, Socket.IO alcanza a guardar un toque antes de notar la caída. No se manda tarde.
+  const saved = socket.sendBuffer;
+  socket.sendBuffer = [];
+  for (const { data: [event, , on] } of saved) {
+    // Soltar un flash no necesita aviso: el servidor ya lo suelta solo.
+    if (event !== 'flash' || on) toast('Sin conexión: no se mandó');
+    if (event === 'automation') $('automation').checked = automationOn;
+  }
+});
 socket.on('connect_error', (err) => {
   clearTimeout(blockedTimer);
   if (err.data?.waitMs) return showBlocked(err.data.waitMs);
@@ -53,6 +66,19 @@ $('pin-form').addEventListener('submit', () => {
   socket.connect();
 });
 
+/**
+ * Manda una acción solo si hay conexión. Socket.IO guarda lo que se emite sin conexión y lo manda
+ * al volver: en vivo, una escena entraría tarde. Devuelve si se mandó.
+ */
+function send(event, ...args) {
+  if (!socket.connected) {
+    toast('Sin conexión: no se mandó');
+    return false;
+  }
+  socket.emit(event, ...args);
+  return true;
+}
+
 // ── Dibujo de botones según la configuración ───────────────
 
 function button(label, className) {
@@ -67,7 +93,7 @@ socket.on('layout', (layout) => {
   const scenes = $('scenes');
   scenes.replaceChildren(...layout.scenes.map((name, i) => {
     const b = button(name);
-    b.addEventListener('click', () => socket.emit('scene', i));
+    b.addEventListener('click', () => send('scene', i));
     return b;
   }));
 
@@ -80,7 +106,7 @@ socket.on('layout', (layout) => {
   $('presets-block').hidden = layout.presets.length === 0;
   $('presets').replaceChildren(...layout.presets.map((name, i) => {
     const b = button(name);
-    b.addEventListener('click', () => socket.emit('preset', i));
+    b.addEventListener('click', () => send('preset', i));
     return b;
   }));
 });
@@ -91,9 +117,11 @@ function holdButton(name, index) {
   let pressed = false;
   const set = (on) => {
     if (on === pressed) return;
+    if (on && !send('flash', index, true)) return;
+    // Al soltar sin conexión no se manda nada: el servidor suelta lo de la tablet que se cae.
+    if (!on && socket.connected) send('flash', index, false);
     pressed = on;
     b.classList.toggle('pressed', on);
-    socket.emit('flash', index, on);
   };
   b.addEventListener('pointerdown', (e) => { b.setPointerCapture(e.pointerId); set(true); });
   for (const end of ['pointerup', 'pointercancel', 'lostpointercapture']) {
@@ -114,10 +142,10 @@ function trackRow(track) {
 
   const mute = button('Sonando');
   mute.dataset.role = 'mute';
-  mute.addEventListener('click', () => socket.emit('mute', track.number, !mute.classList.contains('muted')));
+  mute.addEventListener('click', () => send('mute', track.number, !mute.classList.contains('muted')));
 
   const select = button('Seleccionar');
-  select.addEventListener('click', () => socket.emit('select', track.number));
+  select.addEventListener('click', () => send('select', track.number));
 
   row.append(name, mute, select);
   return row;
@@ -126,7 +154,8 @@ function trackRow(track) {
 // ── Estado del show (es el mismo en todas las tablets) ─────
 
 socket.on('state', (state) => {
-  $('automation').checked = state.automation;
+  automationOn = state.automation;
+  $('automation').checked = automationOn;
   setChip($('resolume-status'), state.resolumeOnline, state.resolumeOnline ? 'Resolume' : 'Resolume sin señal');
   const { r, g, b } = state.color;
   $('video-color').style.background = `rgb(${r}, ${g}, ${b})`;
@@ -142,8 +171,11 @@ socket.on('state', (state) => {
 
 socket.on('rejected', (message) => toast(message));
 
-$('automation').addEventListener('change', (e) => socket.emit('automation', e.target.checked));
-$('release-all').addEventListener('click', () => socket.emit('release_all'));
+$('automation').addEventListener('change', (e) => {
+  // Sin conexión el interruptor vuelve a como estaba: si no, mostraría algo que no pasó.
+  if (!send('automation', e.target.checked)) e.target.checked = automationOn;
+});
+$('release-all').addEventListener('click', () => send('release_all'));
 
 // Limpiar el programador borra lo que está en escena: pide un segundo toque.
 let clearTimer;
@@ -157,8 +189,7 @@ $('clear-lights').addEventListener('click', (e) => {
   }
   clearTimeout(clearTimer);
   disarm(b);
-  socket.emit('clear_lights');
-  toast('Programador limpio');
+  if (send('clear_lights')) toast('Programador limpio');
 });
 
 function disarm(b) {
