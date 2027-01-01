@@ -1,5 +1,6 @@
 // Punto de entrada: carga la configuración, conecta los equipos con el show y abre el panel.
 
+import * as net from 'net';
 import * as os from 'os';
 import * as path from 'path';
 import * as readline from 'readline';
@@ -22,7 +23,9 @@ function appDir(): string {
   return path.resolve(__dirname, '..');
 }
 
-function panelUrls(port: number): string[] {
+function panelUrls(host: string, port: number, everywhere: boolean): string[] {
+  // Con una dirección fija, las demás no responden.
+  if (!everywhere) return [`http://${net.isIPv6(host) ? `[${host}]` : host}:${port}`];
   const ips = Object.values(os.networkInterfaces())
     .flat()
     .filter((n) => n && n.family === 'IPv4' && !n.internal)
@@ -53,7 +56,7 @@ async function main(): Promise<void> {
   if (isLocalHost(panelHost(config.panel))) {
     log.info(`Panel: http://localhost:${config.panel.port}  (solo en este PC)`);
   } else {
-    log.info(`Panel: ${panelUrls(config.panel.port).join('  ')}  (con PIN)`);
+    log.info(`Panel: ${panelUrls(panelHost(config.panel), config.panel.port, panel.listensEverywhere()).join('  ')}  (con PIN)`);
   }
   if (!hasOwnPin(config.panel.pin) && !isLocalHost(config.panel.host)) {
     log.warn('El panel NO tiene un PIN seguro, así que solo abre en este PC y las tablets no pueden entrar.');

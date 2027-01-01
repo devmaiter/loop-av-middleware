@@ -7,6 +7,7 @@
 import { createHash, timingSafeEqual } from 'crypto';
 import * as fs from 'fs';
 import * as http from 'http';
+import type { AddressInfo } from 'net';
 import * as path from 'path';
 import express from 'express';
 import { Server, type Socket } from 'socket.io';
@@ -130,6 +131,12 @@ export class PanelServer {
       this.http.once('error', reject);
       this.http.listen(this.settings.port, panelHost(this.settings), () => resolve());
     });
+  }
+
+  /** Si quedó abierto en todas las redes. Se mira la dirección ya abierta, porque se puede escribir de muchas formas. */
+  listensEverywhere(): boolean {
+    const { address } = this.http.address() as AddressInfo;
+    return ['0.0.0.0', '::', '::ffff:0.0.0.0'].includes(address);
   }
 
   close(): void {
